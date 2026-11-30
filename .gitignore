@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+daemon_config.json
+*.log
+*.log.old
+activation_link_*.txt
+redeem_link.private.txt
+appsettings*
+member_token*
+kv_extract.json
