@@ -1,8 +1,0 @@
-{
-  "kvbox_key": "REPLACE_WITH_128_CHAR_KVBOX_KEY",
-  "membertoken_secret": "REPLACE_WITH_BASE64_MEMBERTOKEN_SECRET",
-  "commonvalidate_secret": "REPLACE_WITH_BASE64_COMMONVALIDATE_SECRET",
-  "commonredeem_secret": "REPLACE_WITH_BASE64_COMMONREDEEM_SECRET",
-  "membertoken_rsa": "<RSAKeyValue><Modulus>REPLACE_WITH_BASE64_MODULUS</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>",
-  "commonvalidate_rsa": "<RSAKeyValue><Modulus>REPLACE_WITH_BASE64_MODULUS</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>"
-}

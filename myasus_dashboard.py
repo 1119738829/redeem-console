@@ -35,7 +35,6 @@ REDEEM_LOG = os.path.join(BASE, "redeem_loop.log")
 REDEEM_PID = os.path.join(BASE, "redeem.pid")
 REDEEM_STOP = os.path.join(BASE, "redeem.stop")
 DASH_LOG = os.path.join(BASE, "dashboard.log")
-PROBE_SCRIPT = os.path.join(BASE, "common_validate_probe.py")
 _PYDIR = os.path.dirname(sys.executable)
 PYTHON = os.path.join(_PYDIR, "python.exe") if os.path.exists(os.path.join(_PYDIR, "python.exe")) else sys.executable
 PYTHONW = os.path.join(_PYDIR, "pythonw.exe") if os.path.exists(os.path.join(_PYDIR, "pythonw.exe")) else sys.executable
@@ -267,58 +266,6 @@ def inject_status(app_pids, cfg):
         "model": "",
         "time": "",
         "label": "等待注入...",
-    }
-
-
-def probe(sn, model):
-    if not sn:
-        return {"ok": False, "error": "SN 不能为空"}
-    if not os.path.exists(PROBE_SCRIPT):
-        return {"ok": False, "error": "common_validate_probe.py 不存在"}
-    exe = PYTHON if os.path.exists(PYTHON) else sys.executable
-    cmd = [exe, PROBE_SCRIPT, "--sn", sn]
-    if model:
-        cmd += ["--model", model]
-    try:
-        r = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=90,
-            creationflags=CREATE_NO_WINDOW,
-        )
-    except Exception as e:
-        return {"ok": False, "error": repr(e)}
-    out = ((r.stdout or "") + (r.stderr or "")).strip()
-    keys = []
-    m = re.search(r"EventKeys=\[([^\]]*)\]", out)
-    if m:
-        keys = [x.strip().strip("'\"") for x in m.group(1).split(",") if x.strip()]
-    result = None
-    m2 = re.search(r"Result=([^ ]+)", out)
-    if m2:
-        result = m2.group(1)
-    loc = None
-    m3 = re.search(r"Location='([^']*)'", out)
-    if m3:
-        loc = m3.group(1)
-    state = None
-    m4 = re.search(r'"RedeemState":\s*(\d+)', out)
-    if m4:
-        state = int(m4.group(1))
-    req = None
-    m5 = re.search(r'"RequestTime":\s*"([^"]+)"', out)
-    if m5:
-        req = m5.group(1)
-    log("probe sn=%s model=%s keys=%s" % (sn, model, keys))
-    return {
-        "ok": bool(keys),
-        "event_keys": keys,
-        "result": result,
-        "location": loc,
-        "redeem_state": state,
-        "request_time": req,
-        "raw": out[-4000:],
     }
 
 
@@ -568,17 +515,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
     </div>
   </div>
 
-  <div class="panel">
-    <div class="row">
-      <b>券类型查询（Probe）</b>
-      <label>SN</label><input id="probeSn" placeholder="SN" style="width:190px">
-      <label>型号</label><input id="probeModel" placeholder="MODEL" style="width:120px">
-      <button onclick="probeCoupon()">查询券类型</button>
-      <span id="probeResult" class="mono">-</span>
-    </div>
-    <div class="hint">只读查询，不会兑换；Pro → Gemini_AI_Pro，Plus → Google_AI_Plus。</div>
-  </div>
-
   <div class="split">
     <div class="panel">
       <div class="row">
@@ -634,8 +570,6 @@ async function refresh(){
       if(!$('sn').value) $('sn').value = s.config.sn;
       if(!$('model').value) $('model').value = s.config.model;
       if(!$('cn').value) $('cn').value = s.config.cn;
-      if(!$('probeSn').value) $('probeSn').value = s.config.sn;
-      if(!$('probeModel').value) $('probeModel').value = s.config.model;
       filled = true;
     }
     const log = await (await fetch('/api/logs?name=redeem&tail=120', {cache:'no-store'})).text();
@@ -665,18 +599,6 @@ function stopRedeem(){ post('/api/redeem/stop', {}); }
 function clearLog(){ post('/api/logs/clear', {}); }
 function doSwitch(){
   post('/api/switch', {sn:$('sn').value.trim(), model:$('model').value.trim(), cn:$('cn').value.trim()});
-}
-async function probeCoupon(){
-  const sn=$('probeSn').value.trim(), model=$('probeModel').value.trim();
-  $('probeResult').textContent='查询中...';
-  try{
-    const r=await fetch('/api/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sn,model})});
-    const j=await r.json();
-    if(!j.ok){ $('probeResult').textContent='失败: '+(j.error||j.raw||'unknown'); return; }
-    $('probeResult').textContent=(j.event_keys.join(', ')||'无券') + (j.redeem_state != null ? ' (RedeemState=' + j.redeem_state + ')' : '');
-    if(!$('sn').value) $('sn').value=sn;
-    if(!$('model').value) $('model').value=model;
-  }catch(e){ $('probeResult').textContent='请求失败: '+e; }
 }
 function copyLink(){
   const t=$('lastLink').textContent;
@@ -757,11 +679,6 @@ class Handler(BaseHTTPRequestHandler):
                 res = daemon_stop()
             elif u.path == "/api/logs/clear":
                 res = clear_log()
-            elif u.path == "/api/probe":
-                res = probe(
-                    str(data.get("sn", "")).strip(),
-                    str(data.get("model", "")).strip(),
-                )
             else:
                 res = {"ok": False, "error": "not found"}
         except Exception as e:
